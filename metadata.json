@@ -1,0 +1,6 @@
+{
+  "name": "Think Positive",
+  "description": "منصة فكرية فاخرة لكتب قوة التفكير الإيجابي، تتيح بناء مكتبتك الخاصة وتصنيف الكتب من الأقوى للأضعف مع مستشار ذكي لشرح النصوص الغامضة وترشيح كتب أعمق.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

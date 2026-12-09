@@ -1,0 +1,777 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'hosnenapeh4@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasValidOptionalPdfFields(data) {
+      return (!('pdfId' in data) || (data.pdfId is string && data.pdfId.size() <= 128 && (data.pdfId == '' || data.pdfId.matches('^[a-zA-Z0-9_\\-]+$'))))
+        && (!('pdfFileName' in data) || (data.pdfFileName is string && data.pdfFileName.size() <= 240))
+        && (!('pdfSizeBytes' in data) || (data.pdfSizeBytes is number && data.pdfSizeBytes >= 0 && data.pdfSizeBytes <= 157286400))
+        && (!('lastReadPage' in data) || (data.lastReadPage is number && data.lastReadPage >= 0 && data.lastReadPage <= 20000))
+        && (!('totalPages' in data) || (data.totalPages is number && data.totalPages >= 0 && data.totalPages <= 20000))
+        && (!('coverImageId' in data) || (data.coverImageId is string && data.coverImageId.size() <= 128 && (data.coverImageId == '' || data.coverImageId.matches('^[a-zA-Z0-9_\\-]+$'))));
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'title',
+          'author',
+          'category',
+          'strengthScore',
+          'summary',
+          'favoriteQuote',
+          'coverTheme',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'title',
+          'author',
+          'category',
+          'strengthScore',
+          'summary',
+          'favoriteQuote',
+          'coverTheme',
+          'coverImageId',
+          'pdfId',
+          'pdfFileName',
+          'pdfSizeBytes',
+          'lastReadPage',
+          'totalPages',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.author is string && data.author.size() >= 1 && data.author.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.strengthScore is number && data.strengthScore >= 1 && data.strengthScore <= 100
+        && data.summary is string && data.summary.size() <= 2000
+        && data.favoriteQuote is string && data.favoriteQuote.size() <= 1000
+        && data.coverTheme is string && data.coverTheme in ['mindset', 'positivity', 'resilience', 'classic']
+        && hasValidOptionalPdfFields(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInsight(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'bookTitle',
+          'passage',
+          'explanation',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'bookTitle',
+          'passage',
+          'explanation',
+          'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 160
+        && data.passage is string && data.passage.size() >= 1 && data.passage.size() <= 2000
+        && data.explanation is string && data.explanation.size() >= 1 && data.explanation.size() <= 6000
+        && data.createdAt is timestamp;
+    }
+
+    match /books/{bookId} {
+      // Books catalog is visible to signed-in email users; mutations strictly Admin-only
+      allow get: if isVerified() && isValidId(bookId);
+      allow list: if isVerified();
+      allow create: if isAdmin()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(bookId)
+        && isValidBook(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['strengthScore', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['lastReadPage', 'totalPages', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['coverImageId', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'author', 'category', 'strengthScore', 'summary', 'favoriteQuote', 'coverTheme', 'coverImageId', 'pdfId', 'pdfFileName', 'pdfSizeBytes', 'lastReadPage', 'totalPages', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(bookId);
+    }
+
+    function isValidSiteProfile(data) {
+      return data.keys().hasAll(['ownerName', 'ownerTitle', 'updatedAt'])
+        && data.keys().hasOnly(['ownerName', 'ownerTitle', 'heroImageId', 'heroImageFit', 'heroImageSize', 'updatedAt'])
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.ownerTitle is string && data.ownerTitle.size() >= 1 && data.ownerTitle.size() <= 120
+        && (!('heroImageId' in data) || (data.heroImageId is string && data.heroImageId.size() <= 128 && (data.heroImageId == '' || data.heroImageId.matches('^[a-zA-Z0-9_\\-]+$'))))
+        && (!('heroImageFit' in data) || (data.heroImageFit is string && data.heroImageFit in ['contain', 'cover']))
+        && (!('heroImageSize' in data) || (data.heroImageSize is number && data.heroImageSize >= 30 && data.heroImageSize <= 140))
+        && data.updatedAt is timestamp;
+    }
+
+    match /savedInsights/{insightId} {
+      allow get: if isSignedIn() && isValidId(insightId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(insightId)
+        && isValidInsight(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(insightId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'profile';
+      allow list: if false;
+      allow create: if isAdmin()
+        && settingId == 'profile'
+        && isValidSiteProfile(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && settingId == 'profile'
+        && isValidSiteProfile(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'ownerTitle', 'heroImageId', 'heroImageFit', 'heroImageSize', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    function isValidHighlight(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'bookId',
+          'bookTitle',
+          'pageNumber',
+          'color',
+          'selectedText',
+          'rectsJson',
+          'note',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'bookId',
+          'bookTitle',
+          'pageNumber',
+          'color',
+          'selectedText',
+          'rectsJson',
+          'note',
+          'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.bookId is string && isValidId(data.bookId)
+        && data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 160
+        && data.pageNumber is number && data.pageNumber >= 1 && data.pageNumber <= 20000
+        && data.color is string && data.color in ['amber', 'emerald', 'sky', 'rose', 'violet']
+        && data.selectedText is string && data.selectedText.size() <= 4000
+        && data.rectsJson is string && data.rectsJson.size() >= 2 && data.rectsJson.size() <= 4000
+        && data.note is string && data.note.size() <= 1000
+        && data.createdAt is timestamp;
+    }
+
+    match /bookHighlights/{highlightId} {
+      allow get: if isSignedIn() && isValidId(highlightId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(highlightId)
+        && isValidHighlight(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isVerified()
+        && isValidId(highlightId)
+        && isValidHighlight(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().bookId == existing().bookId
+        && incoming().pageNumber == existing().pageNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['color', 'note', 'selectedText']);
+      allow delete: if isVerified() && isValidId(highlightId) && existing().ownerId == request.auth.uid;
+    }
+
+    function isValidPlatformMember(data) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'photoUrl',
+          'signInCount',
+          'firstSignInAt',
+          'lastSignInAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'photoUrl',
+          'signInCount',
+          'firstSignInAt',
+          'lastSignInAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160
+        && data.photoUrl is string && data.photoUrl.size() <= 500
+        && data.signInCount is number && data.signInCount >= 1 && data.signInCount <= 1000000
+        && data.firstSignInAt is timestamp
+        && data.lastSignInAt is timestamp;
+    }
+
+    match /platformMembers/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) && (memberId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified()
+        && isValidId(memberId)
+        && memberId == request.auth.uid
+        && isValidPlatformMember(incoming())
+        && incoming().email == request.auth.token.email
+        && incoming().firstSignInAt == request.time
+        && incoming().lastSignInAt == request.time
+        && incoming().signInCount == 1;
+      allow update: if isVerified()
+        && isValidId(memberId)
+        && memberId == request.auth.uid
+        && isValidPlatformMember(incoming())
+        && incoming().uid == existing().uid
+        && incoming().firstSignInAt == existing().firstSignInAt
+        && incoming().email == request.auth.token.email
+        && incoming().lastSignInAt == request.time
+        && incoming().signInCount == existing().signInCount + 1
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'email', 'lastSignInAt', 'signInCount']);
+      allow delete: if false;
+    }
+
+    function isValidBookProgress(data) {
+      return data.keys().hasAll([
+          'uid',
+          'bookId',
+          'lastReadPage',
+          'totalPages',
+          'completed',
+          'completedAtMs',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'bookId',
+          'lastReadPage',
+          'totalPages',
+          'completed',
+          'completedAtMs',
+          'updatedAt'
+        ])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.bookId is string && isValidId(data.bookId)
+        && data.lastReadPage is number && data.lastReadPage >= 0 && data.lastReadPage <= 20000
+        && data.totalPages is number && data.totalPages >= 0 && data.totalPages <= 20000
+        && data.completed is bool
+        && data.completedAtMs is number && data.completedAtMs >= 0
+        && data.updatedAt is timestamp;
+    }
+
+    match /bookProgress/{progressId} {
+      allow get: if isVerified() && isValidId(progressId) && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(progressId)
+        && isValidBookProgress(incoming())
+        && progressId == request.auth.uid + '_' + incoming().bookId
+        && exists(/databases/$(database)/documents/books/$(incoming().bookId))
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(progressId)
+        && isValidBookProgress(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().bookId == existing().bookId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastReadPage',
+          'totalPages',
+          'completed',
+          'completedAtMs',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(progressId);
+    }
+
+    function isValidBookExam(data) {
+      return data.keys().hasAll([
+          'bookId',
+          'bookTitle',
+          'title',
+          'description',
+          'statusMode',
+          'opensAtMs',
+          'closesAtMs',
+          'durationMinutes',
+          'pointsPerQuestion',
+          'questions',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookId',
+          'bookTitle',
+          'title',
+          'description',
+          'statusMode',
+          'opensAtMs',
+          'closesAtMs',
+          'durationMinutes',
+          'pointsPerQuestion',
+          'questions',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.bookId is string && isValidId(data.bookId)
+        && data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 160
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.description is string && data.description.size() <= 1000
+        && data.statusMode is string && data.statusMode in ['auto', 'force_open', 'force_closed']
+        && data.opensAtMs is number && data.opensAtMs >= 0
+        && data.closesAtMs is number && data.closesAtMs >= 0
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 180
+        && data.pointsPerQuestion is number && data.pointsPerQuestion >= 1 && data.pointsPerQuestion <= 100
+        && data.questions is list && data.questions.size() <= 50
+        && (
+          data.questions.size() == 0
+          || (
+            data.questions[0] is map
+            && data.questions[0].prompt is string
+            && data.questions[0].prompt.size() >= 1
+            && data.questions[0].prompt.size() <= 500
+            && data.questions[0].options is list
+            && data.questions[0].options.size() >= 2
+            && data.questions[0].options.size() <= 6
+            && data.questions[0].correctIndex is number
+          )
+        )
+        && data.updatedBy is string && data.updatedBy == request.auth.uid && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /bookExams/{bookId} {
+      allow get: if isVerified() && isValidId(bookId);
+      allow list: if isVerified();
+      allow create: if isAdmin()
+        && isValidId(bookId)
+        && isValidBookExam(incoming())
+        && incoming().bookId == bookId
+        && exists(/databases/$(database)/documents/books/$(bookId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(bookId)
+        && isValidBookExam(incoming())
+        && incoming().bookId == existing().bookId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'bookTitle',
+          'title',
+          'description',
+          'statusMode',
+          'opensAtMs',
+          'closesAtMs',
+          'durationMinutes',
+          'pointsPerQuestion',
+          'questions',
+          'updatedBy',
+          'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(bookId);
+    }
+
+    function isValidExamAttempt(data) {
+      return data.keys().hasAll([
+          'bookId',
+          'bookTitle',
+          'uid',
+          'userEmail',
+          'userName',
+          'status',
+          'answers',
+          'currentQuestionIndex',
+          'correctCount',
+          'totalQuestions',
+          'pointsPerQuestion',
+          'coinsEarned',
+          'violationCount',
+          'reentryGrantedCount',
+          'lockReason',
+          'screenShareActive',
+          'fullscreenActive',
+          'startedAtMs',
+          'submittedAtMs',
+          'lastHeartbeatMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'bookId',
+          'bookTitle',
+          'uid',
+          'userEmail',
+          'userName',
+          'studentName',
+          'studentPhone',
+          'status',
+          'answers',
+          'currentQuestionIndex',
+          'correctCount',
+          'totalQuestions',
+          'pointsPerQuestion',
+          'coinsEarned',
+          'violationCount',
+          'reentryGrantedCount',
+          'lockReason',
+          'screenShareActive',
+          'fullscreenActive',
+          'startedAtMs',
+          'submittedAtMs',
+          'lastHeartbeatMs',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.bookId is string && isValidId(data.bookId)
+        && data.bookTitle is string && data.bookTitle.size() >= 1 && data.bookTitle.size() <= 160
+        && data.uid is string && isValidId(data.uid)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 200
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 160
+        && (!('studentName' in data) || (data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 160))
+        && (!('studentPhone' in data) || (data.studentPhone is string && data.studentPhone.size() >= 6 && data.studentPhone.size() <= 32 && data.studentPhone.matches('^[0-9+\\- ()]{6,32}$')))
+        && data.status is string && data.status in ['in_progress', 'locked', 'reentry_granted', 'permanently_closed', 'submitted']
+        && data.answers is map && data.answers.size() <= 50
+        && data.currentQuestionIndex is number && data.currentQuestionIndex >= 0 && data.currentQuestionIndex <= 50
+        && data.correctCount is number && data.correctCount >= 0 && data.correctCount <= 50
+        && data.totalQuestions is number && data.totalQuestions >= 1 && data.totalQuestions <= 50 && data.correctCount <= data.totalQuestions
+        && data.pointsPerQuestion is number && data.pointsPerQuestion >= 1 && data.pointsPerQuestion <= 100
+        && data.coinsEarned is number && data.coinsEarned >= 0 && data.coinsEarned <= 5000
+        && data.violationCount is number && data.violationCount >= 0 && data.violationCount <= 100
+        && data.reentryGrantedCount is number && data.reentryGrantedCount >= 0 && data.reentryGrantedCount <= 50
+        && data.lockReason is string && data.lockReason.size() <= 300
+        && data.screenShareActive is bool
+        && data.fullscreenActive is bool
+        && data.startedAtMs is number && data.startedAtMs >= 0
+        && data.submittedAtMs is number && data.submittedAtMs >= 0
+        && data.lastHeartbeatMs is number && data.lastHeartbeatMs >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /examAttempts/{attemptId} {
+      allow get: if isVerified()
+        && isValidId(attemptId)
+        && (
+          (resource == null && (isAdmin() || (attemptId.size() > request.auth.uid.size() + 1 && attemptId[attemptId.size() - request.auth.uid.size() - 1 : attemptId.size()] == '_' + request.auth.uid)))
+          || (resource != null && (existing().uid == request.auth.uid || isAdmin()))
+        );
+      allow list: if isVerified() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(attemptId)
+        && isValidExamAttempt(incoming())
+        && 'studentName' in incoming()
+        && 'studentPhone' in incoming()
+        && attemptId == incoming().bookId + '_' + request.auth.uid
+        && incoming().uid == request.auth.uid
+        && incoming().userEmail == request.auth.token.email
+        && exists(/databases/$(database)/documents/bookExams/$(incoming().bookId))
+        && incoming().status == 'in_progress'
+        && incoming().correctCount == 0
+        && incoming().coinsEarned == 0
+        && incoming().reentryGrantedCount == 0
+        && incoming().submittedAtMs == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(attemptId)
+        && isValidExamAttempt(incoming())
+        && incoming().uid == existing().uid
+        && incoming().bookId == existing().bookId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'reentryGrantedCount',
+              'lockReason',
+              'updatedAt'
+            ])
+          )
+          || (
+            existing().uid == request.auth.uid
+            && incoming().reentryGrantedCount == existing().reentryGrantedCount
+            && existing().status in ['in_progress', 'reentry_granted']
+            && incoming().status in ['in_progress', 'locked', 'submitted']
+            && (
+              (
+                incoming().status != 'submitted'
+                && incoming().correctCount == 0
+                && incoming().coinsEarned == 0
+                && incoming().submittedAtMs == 0
+              )
+              || (
+                incoming().status == 'submitted'
+                && incoming().pointsPerQuestion == get(/databases/$(database)/documents/bookExams/$(incoming().bookId)).data.pointsPerQuestion
+                && incoming().coinsEarned == incoming().correctCount * incoming().pointsPerQuestion
+              )
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'userName',
+              'studentName',
+              'studentPhone',
+              'status',
+              'answers',
+              'currentQuestionIndex',
+              'correctCount',
+              'totalQuestions',
+              'pointsPerQuestion',
+              'coinsEarned',
+              'violationCount',
+              'lockReason',
+              'screenShareActive',
+              'fullscreenActive',
+              'submittedAtMs',
+              'lastHeartbeatMs',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(attemptId);
+    }
+
+    function isValidUserWallet(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'totalCoins',
+          'examsCompleted',
+          'totalCorrectAnswers',
+          'claimedAttemptIds',
+          'lastAttemptId',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'studentPhone',
+          'totalCoins',
+          'examsCompleted',
+          'totalCorrectAnswers',
+          'claimedAttemptIds',
+          'lastAttemptId',
+          'updatedAt'
+        ])
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160
+        && (!('studentPhone' in data) || (data.studentPhone is string && data.studentPhone.size() <= 32 && data.studentPhone.matches('^(|[0-9+\\- ()]{6,32})$')))
+        && data.totalCoins is number && data.totalCoins >= 0 && data.totalCoins <= 100000
+        && data.examsCompleted is number && data.examsCompleted >= 0 && data.examsCompleted <= 1000
+        && data.totalCorrectAnswers is number && data.totalCorrectAnswers >= 0 && data.totalCorrectAnswers <= 50000
+        && data.claimedAttemptIds is list && data.claimedAttemptIds.size() <= 500
+        && (data.claimedAttemptIds.size() == 0 || data.claimedAttemptIds[0] is string)
+        && data.lastAttemptId is string && isValidId(data.lastAttemptId)
+        && data.updatedAt is timestamp;
+    }
+
+    match /userWallets/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserWallet(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/examAttempts/$(incoming().lastAttemptId)).data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/examAttempts/$(incoming().lastAttemptId)).data.status == 'submitted'
+        && incoming().totalCoins == getAfter(/databases/$(database)/documents/examAttempts/$(incoming().lastAttemptId)).data.coinsEarned
+        && incoming().examsCompleted == 1
+        && incoming().totalCorrectAnswers == getAfter(/databases/$(database)/documents/examAttempts/$(incoming().lastAttemptId)).data.correctCount
+        && incoming().claimedAttemptIds.size() == 1
+        && incoming().claimedAttemptIds[0] == incoming().lastAttemptId;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserWallet(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentPhone',
+              'totalCoins',
+              'examsCompleted',
+              'totalCorrectAnswers',
+              'claimedAttemptIds',
+              'lastAttemptId',
+              'updatedAt'
+            ])
+          )
+          || (
+            userId == request.auth.uid
+            && !(incoming().lastAttemptId in existing().claimedAttemptIds)
+            && getAfter(/databases/$(database)/documents/examAttempts/$(incoming().lastAttemptId)).data.uid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/examAttempts/$(incoming().lastAttemptId)).data.status == 'submitted'
+            && incoming().totalCoins == existing().totalCoins + getAfter(/databases/$(database)/documents/examAttempts/$(incoming().lastAttemptId)).data.coinsEarned
+            && incoming().examsCompleted == existing().examsCompleted + 1
+            && incoming().totalCorrectAnswers == existing().totalCorrectAnswers + getAfter(/databases/$(database)/documents/examAttempts/$(incoming().lastAttemptId)).data.correctCount
+            && incoming().claimedAttemptIds.size() == existing().claimedAttemptIds.size() + 1
+            && incoming().claimedAttemptIds.hasAll(existing().claimedAttemptIds)
+            && incoming().lastAttemptId in incoming().claimedAttemptIds
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'studentPhone',
+              'totalCoins',
+              'examsCompleted',
+              'totalCorrectAnswers',
+              'claimedAttemptIds',
+              'lastAttemptId',
+              'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    function isValidPdfFileMeta(data) {
+      return data.keys().hasAll([
+          'pdfId',
+          'fileName',
+          'sizeBytes',
+          'chunkCount',
+          'ownerId',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'pdfId',
+          'fileName',
+          'sizeBytes',
+          'chunkCount',
+          'ownerId',
+          'createdAt'
+        ])
+        && data.pdfId is string && isValidId(data.pdfId)
+        && data.fileName is string && data.fileName.size() <= 240
+        && data.sizeBytes is number && data.sizeBytes >= 1 && data.sizeBytes <= 104857600
+        && data.chunkCount is number && data.chunkCount >= 1 && data.chunkCount <= 250
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPdfFileChunk(data) {
+      return data.keys().hasAll([
+          'pdfId',
+          'chunkIndex',
+          'data',
+          'ownerId'
+        ])
+        && data.keys().hasOnly([
+          'pdfId',
+          'chunkIndex',
+          'data',
+          'ownerId'
+        ])
+        && data.pdfId is string && isValidId(data.pdfId)
+        && data.chunkIndex is number && data.chunkIndex >= 0 && data.chunkIndex < 250
+        && data.data is bytes && data.data.size() >= 1 && data.data.size() <= 870400
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId);
+    }
+
+    match /pdfFiles/{pdfId} {
+      allow get: if isVerified() && isValidId(pdfId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(pdfId)
+        && isValidPdfFileMeta(incoming())
+        && incoming().pdfId == pdfId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(pdfId);
+
+      match /chunks/{chunkId} {
+        allow get: if isVerified() && isValidId(pdfId) && isValidId(chunkId);
+        allow list: if false;
+        allow create: if isAdmin()
+          && isValidId(pdfId)
+          && isValidId(chunkId)
+          && isValidPdfFileChunk(incoming())
+          && incoming().pdfId == pdfId
+          && exists(/databases/$(database)/documents/pdfFiles/$(pdfId))
+          && get(/databases/$(database)/documents/pdfFiles/$(pdfId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(pdfId) && isValidId(chunkId);
+      }
+    }
+
+    function isValidCoverAsset(data) {
+      return data.keys().hasAll([
+          'coverId',
+          'mimeType',
+          'data',
+          'ownerId',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'coverId',
+          'mimeType',
+          'data',
+          'ownerId',
+          'createdAt'
+        ])
+        && data.coverId is string && isValidId(data.coverId)
+        && data.mimeType is string && data.mimeType in ['image/jpeg', 'image/png', 'image/webp']
+        && data.data is bytes && data.data.size() >= 16 && data.data.size() <= 870400
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    match /coverAssets/{coverId} {
+      allow get: if isValidId(coverId);
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(coverId)
+        && isValidCoverAsset(incoming())
+        && incoming().coverId == coverId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(coverId);
+    }
+  }
+}

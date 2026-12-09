@@ -1,0 +1,841 @@
+{
+  "entities": {
+    "Book": {
+      "title": "Book",
+      "description": "A positive thinking or mindset book curated and ranked by strength of impact by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who owns this book entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the book.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "author": {
+          "type": "string",
+          "description": "Author of the book.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "description": "Intellectual category (e.g., التفكير الإيجابي, المرونة النفسية, العادات والوعي).",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "strengthScore": {
+          "type": "number",
+          "description": "Impact strength score from 1 to 100 used for ranking strongest to weakest."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Core thesis or personal notes about the book.",
+          "minLength": 0,
+          "maxLength": 2000
+        },
+        "favoriteQuote": {
+          "type": "string",
+          "description": "Memorable quote or passage from the book.",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "coverTheme": {
+          "type": "string",
+          "description": "Visual editorial cover edition style.",
+          "enum": ["mindset", "positivity", "resilience", "classic"]
+        },
+        "coverImageId": {
+          "type": "string",
+          "description": "Identifier of the uploaded custom or PDF-extracted book cover image (empty string if none).",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$"
+        },
+        "pdfId": {
+          "type": "string",
+          "description": "Identifier of the uploaded full-book PDF file (empty string if none).",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$"
+        },
+        "pdfFileName": {
+          "type": "string",
+          "description": "Original PDF filename.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "pdfSizeBytes": {
+          "type": "number",
+          "description": "Size of the uploaded PDF in bytes."
+        },
+        "lastReadPage": {
+          "type": "number",
+          "description": "Last page number read by the user."
+        },
+        "totalPages": {
+          "type": "number",
+          "description": "Total number of pages in the uploaded PDF."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the book was added."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the book was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "author",
+        "category",
+        "strengthScore",
+        "summary",
+        "favoriteQuote",
+        "coverTheme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedInsight": {
+      "title": "SavedInsight",
+      "description": "An AI-assisted explanation of a book passage or deeper book recommendation saved by the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user who saved this insight.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "description": "Book title context for the passage.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "passage": {
+          "type": "string",
+          "description": "The unclear passage or question submitted by the user.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "explanation": {
+          "type": "string",
+          "description": "The advisor's explanation and deeper book recommendations.",
+          "minLength": 1,
+          "maxLength": 6000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the insight was saved."
+        }
+      },
+      "required": [
+        "ownerId",
+        "bookTitle",
+        "passage",
+        "explanation",
+        "createdAt"
+      ]
+    },
+    "SiteProfile": {
+      "title": "SiteProfile",
+      "description": "Public founder/owner attribution and hero editorial image shown on the Think Positive platform.",
+      "type": "object",
+      "properties": {
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the platform creator/owner.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "ownerTitle": {
+          "type": "string",
+          "description": "Role label such as صانع ومالك المنصة.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "heroImageId": {
+          "type": "string",
+          "description": "Optional uploaded image ID displayed in the الصالون الفكري hero showcase (empty string for default).",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$"
+        },
+        "heroImageFit": {
+          "type": "string",
+          "description": "How the salon hero image fits inside its frame (contain shows the whole image without cropping; cover fills the frame).",
+          "enum": ["contain", "cover"]
+        },
+        "heroImageSize": {
+          "type": "number",
+          "description": "Display size percentage (30 to 140) for the salon hero image controlled by the Admin."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was updated."
+        }
+      },
+      "required": ["ownerName", "ownerTitle", "updatedAt"]
+    },
+    "BookHighlight": {
+      "title": "BookHighlight",
+      "description": "User-saved colored highlight or marked text/region inside a PDF book page.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reader who created this mark.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Book document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "description": "Title of the book.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "pageNumber": {
+          "type": "number",
+          "description": "1-based page number where the mark was created."
+        },
+        "color": {
+          "type": "string",
+          "description": "Highlight color identifier.",
+          "enum": ["amber", "emerald", "sky", "rose", "violet"]
+        },
+        "selectedText": {
+          "type": "string",
+          "description": "Extracted or selected text content if available.",
+          "minLength": 0,
+          "maxLength": 4000
+        },
+        "rectsJson": {
+          "type": "string",
+          "description": "Serialized JSON array of normalized page coordinates (0..1).",
+          "minLength": 2,
+          "maxLength": 4000
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional personal note attached to the highlight.",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the highlight was saved."
+        }
+      },
+      "required": [
+        "ownerId",
+        "bookId",
+        "bookTitle",
+        "pageNumber",
+        "color",
+        "selectedText",
+        "rectsJson",
+        "note",
+        "createdAt"
+      ]
+    },
+    "PlatformMember": {
+      "title": "PlatformMember",
+      "description": "Signed-in email member record visible to the platform Admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "description": "Member verified email address.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Member display name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile avatar URL.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "signInCount": {
+          "type": "number",
+          "description": "Number of recorded sign-ins."
+        },
+        "firstSignInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of first sign-in."
+        },
+        "lastSignInAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of most recent sign-in."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoUrl",
+        "signInCount",
+        "firstSignInAt",
+        "lastSignInAt"
+      ]
+    },
+    "BookProgress": {
+      "title": "BookProgress",
+      "description": "Per-user reading progress and completion status for a book.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reader.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Book document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastReadPage": {
+          "type": "number",
+          "description": "Last page number read by this user."
+        },
+        "totalPages": {
+          "type": "number",
+          "description": "Total pages in the book."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the reader finished reading the book and unlocked its contest."
+        },
+        "completedAtMs": {
+          "type": "number",
+          "description": "Epoch milliseconds when reading was marked completed (0 if incomplete)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest progress update."
+        }
+      },
+      "required": [
+        "uid",
+        "bookId",
+        "lastReadPage",
+        "totalPages",
+        "completed",
+        "completedAtMs",
+        "updatedAt"
+      ]
+    },
+    "BookExam": {
+      "title": "BookExam",
+      "description": "Admin-managed post-reading contest/exam for a book with scheduled open/close times and custom questions.",
+      "type": "object",
+      "properties": {
+        "bookId": {
+          "type": "string",
+          "description": "Book document ID this exam belongs to.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "description": "Book title for quick display.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "title": {
+          "type": "string",
+          "description": "Contest/Exam title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "description": "Contest rules or description.",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "statusMode": {
+          "type": "string",
+          "description": "Admin control mode for contest availability.",
+          "enum": ["auto", "force_open", "force_closed"]
+        },
+        "opensAtMs": {
+          "type": "number",
+          "description": "Scheduled open timestamp in epoch milliseconds (0 for immediate)."
+        },
+        "closesAtMs": {
+          "type": "number",
+          "description": "Scheduled close timestamp in epoch milliseconds (0 for no deadline)."
+        },
+        "durationMinutes": {
+          "type": "number",
+          "description": "Time limit per attempt in minutes (1 to 180)."
+        },
+        "pointsPerQuestion": {
+          "type": "number",
+          "description": "Coins/points awarded for each correct answer."
+        },
+        "questions": {
+          "type": "array",
+          "description": "List of multiple-choice questions with options and correctIndex."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "Admin UID who updated the exam.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "bookId",
+        "bookTitle",
+        "title",
+        "description",
+        "statusMode",
+        "opensAtMs",
+        "closesAtMs",
+        "durationMinutes",
+        "pointsPerQuestion",
+        "questions",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Reader's proctored exam attempt with lock/re-entry state, answers, and earned coins.",
+      "type": "object",
+      "properties": {
+        "bookId": {
+          "type": "string",
+          "description": "Book document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookTitle": {
+          "type": "string",
+          "description": "Book title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "uid": {
+          "type": "string",
+          "description": "Examinee Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "description": "Examinee email.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "userName": {
+          "type": "string",
+          "description": "Examinee display name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Examinee full name registered before starting the exam.",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "studentPhone": {
+          "type": "string",
+          "description": "Examinee phone number registered before starting the exam.",
+          "minLength": 6,
+          "maxLength": 32,
+          "pattern": "^[0-9+\\- ()]{6,32}$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current attempt state.",
+          "enum": ["in_progress", "locked", "reentry_granted", "permanently_closed", "submitted"]
+        },
+        "answers": {
+          "type": "object",
+          "description": "Map of questionId to selected option index."
+        },
+        "currentQuestionIndex": {
+          "type": "number",
+          "description": "Zero-based index of the question currently viewed."
+        },
+        "correctCount": {
+          "type": "number",
+          "description": "Number of correct answers upon submission."
+        },
+        "totalQuestions": {
+          "type": "number",
+          "description": "Total number of questions in the exam."
+        },
+        "pointsPerQuestion": {
+          "type": "number",
+          "description": "Coins per correct answer."
+        },
+        "coinsEarned": {
+          "type": "number",
+          "description": "Total coins earned for this exam."
+        },
+        "violationCount": {
+          "type": "number",
+          "description": "Number of exit/proctoring violations."
+        },
+        "reentryGrantedCount": {
+          "type": "number",
+          "description": "Number of times the Admin granted re-entry."
+        },
+        "lockReason": {
+          "type": "string",
+          "description": "Reason the exam was locked.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "screenShareActive": {
+          "type": "boolean",
+          "description": "Whether live OS screen capture was active."
+        },
+        "fullscreenActive": {
+          "type": "boolean",
+          "description": "Whether fullscreen mode was active."
+        },
+        "startedAtMs": {
+          "type": "number",
+          "description": "Start timestamp in epoch ms."
+        },
+        "submittedAtMs": {
+          "type": "number",
+          "description": "Submit timestamp in epoch ms (0 if not submitted)."
+        },
+        "lastHeartbeatMs": {
+          "type": "number",
+          "description": "Latest client heartbeat in epoch ms."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "bookId",
+        "bookTitle",
+        "uid",
+        "userEmail",
+        "userName",
+        "status",
+        "answers",
+        "currentQuestionIndex",
+        "correctCount",
+        "totalQuestions",
+        "pointsPerQuestion",
+        "coinsEarned",
+        "violationCount",
+        "reentryGrantedCount",
+        "lockReason",
+        "screenShareActive",
+        "fullscreenActive",
+        "startedAtMs",
+        "submittedAtMs",
+        "lastHeartbeatMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserWallet": {
+      "title": "UserWallet",
+      "description": "User's cumulative contest coin balance and claimed attempts.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Reader display name.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "studentPhone": {
+          "type": "string",
+          "description": "Latest registered phone number for the participant.",
+          "minLength": 0,
+          "maxLength": 32,
+          "pattern": "^(|[0-9+\\- ()]{6,32})$"
+        },
+        "totalCoins": {
+          "type": "number",
+          "description": "Cumulative earned contest coins/points."
+        },
+        "examsCompleted": {
+          "type": "number",
+          "description": "Count of submitted exams."
+        },
+        "totalCorrectAnswers": {
+          "type": "number",
+          "description": "Total correct answers across contests."
+        },
+        "claimedAttemptIds": {
+          "type": "array",
+          "description": "Attempt IDs already credited to prevent double-claiming."
+        },
+        "lastAttemptId": {
+          "type": "string",
+          "description": "Most recently credited examAttempt document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "totalCoins",
+        "examsCompleted",
+        "totalCorrectAnswers",
+        "claimedAttemptIds",
+        "lastAttemptId",
+        "updatedAt"
+      ]
+    },
+    "PdfFileMeta": {
+      "title": "PdfFileMeta",
+      "description": "Metadata manifest for a persistently stored PDF book split into binary chunks in Firestore.",
+      "type": "object",
+      "properties": {
+        "pdfId": {
+          "type": "string",
+          "description": "PDF file identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original PDF filename.",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "Total PDF size in bytes."
+        },
+        "chunkCount": {
+          "type": "number",
+          "description": "Number of binary chunk documents stored in the chunks subcollection."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Admin UID who uploaded this PDF.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "pdfId",
+        "fileName",
+        "sizeBytes",
+        "chunkCount",
+        "ownerId",
+        "createdAt"
+      ]
+    },
+    "PdfFileChunk": {
+      "title": "PdfFileChunk",
+      "description": "Binary slice of a PDF book stored in Firestore Bytes.",
+      "type": "object",
+      "properties": {
+        "pdfId": {
+          "type": "string",
+          "description": "Parent PDF identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkIndex": {
+          "type": "number",
+          "description": "Zero-based sequential chunk index."
+        },
+        "data": {
+          "type": "string",
+          "format": "byte",
+          "description": "Raw binary slice (Firestore Bytes) up to 780 KB."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Admin UID who uploaded this chunk.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": ["pdfId", "chunkIndex", "data", "ownerId"]
+    },
+    "CoverAsset": {
+      "title": "CoverAsset",
+      "description": "Persistent book cover or salon hero image stored directly as Firestore Bytes.",
+      "type": "object",
+      "properties": {
+        "coverId": {
+          "type": "string",
+          "description": "Cover asset identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "Image MIME type.",
+          "enum": ["image/jpeg", "image/png", "image/webp"]
+        },
+        "data": {
+          "type": "string",
+          "format": "byte",
+          "description": "Compressed image binary payload (Firestore Bytes)."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Admin UID who uploaded the cover.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["coverId", "mimeType", "data", "ownerId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/books/{bookId}": {
+      "schema": { "$ref": "#/entities/Book" },
+      "description": "User-curated library of positive thinking books visible to signed-in email readers."
+    },
+    "/savedInsights/{insightId}": {
+      "schema": { "$ref": "#/entities/SavedInsight" },
+      "description": "User-saved explanations and deeper book recommendations from the trained advisor."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteProfile" },
+      "description": "Public platform creator/owner attribution settings managed by Admin."
+    },
+    "/bookHighlights/{highlightId}": {
+      "schema": { "$ref": "#/entities/BookHighlight" },
+      "description": "Reader-specific colored highlights and text marks on PDF book pages."
+    },
+    "/platformMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/PlatformMember" },
+      "description": "Registered email members directory readable only by the platform Admin."
+    },
+    "/bookProgress/{progressId}": {
+      "schema": { "$ref": "#/entities/BookProgress" },
+      "description": "Per-user reading progress and book completion records."
+    },
+    "/bookExams/{bookId}": {
+      "schema": { "$ref": "#/entities/BookExam" },
+      "description": "Admin-managed post-reading contests, schedules, and questions per book."
+    },
+    "/examAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Proctored exam attempt records, exit lock state, and Admin re-entry permissions."
+    },
+    "/userWallets/{userId}": {
+      "schema": { "$ref": "#/entities/UserWallet" },
+      "description": "Cumulative contest coins and points earned per verified user."
+    },
+    "/pdfFiles/{pdfId}": {
+      "schema": { "$ref": "#/entities/PdfFileMeta" },
+      "description": "Persistent metadata manifest for PDF books stored in Firestore."
+    },
+    "/pdfFiles/{pdfId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/PdfFileChunk" },
+      "description": "Binary PDF byte chunks readable by verified readers and writable by Admin."
+    },
+    "/coverAssets/{coverId}": {
+      "schema": { "$ref": "#/entities/CoverAsset" },
+      "description": "Persistent book cover and salon hero image binary assets."
+    }
+  }
+}
